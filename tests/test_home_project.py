@@ -34,6 +34,15 @@ class HomeProject(unittest.TestCase):
             self.assertIsNone(got[1]['thumb'])
             self.assertIn('src',got[1])
 
+    def test_recent_projects_say_where_the_first_clip_starts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store=Store(Path(tmp)/'test.db')
+            store.put_project('cut',{'clips':[{'caption':'title card'},{'src':'/media/a.mp4','in':12.5},{'src':'/media/b.mp4','in':3}]})
+            store.put_project('odd',{'clips':[{'src':'/media/a.mp4','in':'soon'}]})
+            recent={p['name']:p for p in store.recent_projects(None)}
+            self.assertEqual((recent['cut']['src'],recent['cut']['at']),('/media/a.mp4',12.5))
+            self.assertIsNone(recent['odd']['at'])
+
     def test_create_never_overwrites_existing_project(self):
         with tempfile.TemporaryDirectory() as tmp:
             store=Store(Path(tmp)/'test.db')

@@ -107,9 +107,14 @@
         icon.innerHTML = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>';
         cover.prepend(icon);
       };
-      if (typeof project.thumb === 'string' && /^\/(clip-thumb\/[0-9a-f]{64}\.(jpg|png|webp)|video-thumb\/[0-9a-f]{12}\.jpg)$/.test(project.thumb)) {
-        const img = document.createElement('img'); img.src = project.thumb; img.alt = ''; img.loading = 'lazy';
-        img.onerror = () => { img.remove(); fallback(); };
+      // A sharp frame from the source where the first clip starts; the small saved clip picture if that cannot be made.
+      const pictures = [
+        typeof project.cover === 'string' && /^\/video-frame\/[0-9a-f]{12}\/(auto|\d{1,10})\.jpg$/.test(project.cover) && project.cover,
+        typeof project.thumb === 'string' && /^\/(clip-thumb\/[0-9a-f]{64}\.(jpg|png|webp)|video-thumb\/[0-9a-f]{12}\.jpg)$/.test(project.thumb) && project.thumb,
+      ].filter(Boolean);
+      if (pictures.length) {
+        const img = document.createElement('img'); img.src = pictures.shift(); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+        img.onerror = () => { if (pictures.length) img.src = pictures.shift(); else { img.remove(); fallback(); } };
         cover.append(img);
       } else fallback();
       const empty = project.clips === 0 && project.sources === 0;

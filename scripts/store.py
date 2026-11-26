@@ -161,8 +161,11 @@ class Store:
             clips = [c for c in (data.get("clips") or data.get("bank") or []) if isinstance(c, dict)]
             thumb = next((c["thumb"] for c in clips if isinstance(c.get("thumb"), str) and c["thumb"].startswith("/clip-thumb/")), None)
             sources = used_paths(data) | {path for path, names in owners.items() if row["name"] in names}
-            src = next((c["src"] for c in clips if isinstance(c.get("src"), str)), next(iter(sorted(sources)), None))
-            out.append({"name": row["name"], "updated_at": row["updated_at"], "thumb": thumb, "clips": len(clips), "src": src, "sources": len(sources)})
+            first = next((c for c in clips if isinstance(c.get("src"), str)), None)
+            src = first["src"] if first else next(iter(sorted(sources)), None)
+            at = first.get("in") if first else None
+            at = float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and at >= 0 else None
+            out.append({"name": row["name"], "updated_at": row["updated_at"], "thumb": thumb, "clips": len(clips), "src": src, "at": at, "sources": len(sources)})
         return out
 
     def iter_projects(self):

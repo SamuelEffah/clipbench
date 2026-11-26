@@ -113,3 +113,55 @@ class ThumbnailConcurrency(unittest.TestCase):
             self.assertIsNone(clipper.video_thumb('v'))
             self.assertIsNone(clipper.video_thumb('missing'))
             run.assert_not_called()
+
+
+class ProjectCover(unittest.TestCase):
+    """Project cards get a sharp frame from the source where the first clip starts, not the small clip picture."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.src = self.root / 'video.mp4'
+        self.src.write_bytes(b'video')
+        for name, value in [('PROXY_DIR', self.root / 'cache'), ('registry', {'v': self.src})]:
+            patch = mock.patch.object(clipper, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.commands = []
+
+    def encode(self, args, **kwargs):
+        self.commands.append(args)
+        Path(args[-1]).write_bytes(b'jpeg')
+        return SimpleNamespace(returncode=0)
+
+    def test_frame_at_the_clip_start_is_large_and_never_enlarged(self):
+        with mock.patch.object(clipper.subprocess, 'run', side_effect=self.encode):
+            path = clipper.video_frame('v', 12345)
+            self.assertEqual(clipper.video_frame('v', 12345), path)
+        self.assertEqual(len(self.commands), 1)
+        args = self.commands[0]
+        self.assertEqual(args[args.index('-ss') + 1], '12.35')
+        self.assertEqual(args[args.index('-vf') + 1], f"scale='min({clipper.COVER_WIDTH},iw)':-2")
+        self.assertGreaterEqual(clipper.COVER_WIDTH, 1200)
+        self.assertNotEqual(path, clipper.PROXY_DIR / 'v.jpg')  # the small thumbnail stays as it was
+
+    def test_without_a_clip_start_it_takes_a_tenth_of_the_way_in(self):
+        with mock.patch.object(clipper, 'probe', return_value={'duration': 100}), \
+             mock.patch.object(clipper.subprocess, 'run', side_effect=self.encode):
+            clipper.video_frame('v')
+        args = self.commands[0]
+        self.assertEqual(args[args.index('-ss') + 1], '10.00')
+
+    def test_old_frames_of_a_video_are_dropped(self):
+        with mock.patch.object(clipper.subprocess, 'run', side_effect=self.encode):
+            for ms in range(clipper.COVER_KEEP + 3):
+                clipper.video_frame('v', ms * 1000)
+                time.sleep(0.01)
+        kept = sorted(clipper.PROXY_DIR.glob('v.cover-*.jpg'))
+        self.assertEqual(len(kept), clipper.COVER_KEEP)
+        self.assertIn(clipper.PROXY_DIR / f'v.cover-{(clipper.COVER_KEEP + 2) * 1000}.jpg', kept)
+
+    def test_unknown_video_has_no_frame(self):
+        self.assertIsNone(clipper.video_frame('missing', 0))
+

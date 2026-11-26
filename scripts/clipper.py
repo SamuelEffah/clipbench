@@ -245,8 +245,31 @@ def _file_stamp(src):
 _pending_thumbs = {}
 
 
+COVER_WIDTH = 1280  # a project card is about 600 points wide, so 1200 pixels on a Retina screen
+COVER_KEEP = 4  # frames kept per video, for when the first clip's start moves
+
+
 def video_thumb(vid):
-    """Share cover-frame generation and publish a complete JPEG beside the proxies."""
+    """A small cover frame a tenth of the way in, for lists of videos and clips."""
+    return _cached_frame(vid, PROXY_DIR / f"{vid}.jpg", None, ["-vf", "scale=320:-2", "-q:v", "5"])
+
+
+def video_frame(vid, ms=None):
+    """A sharp frame for a project card: at `ms` milliseconds (a tenth of the way in when None), at most COVER_WIDTH
+    wide and never enlarged."""
+    name = f"{vid}.cover-{'auto' if ms is None else ms}.jpg"
+    result = _cached_frame(vid, PROXY_DIR / name, None if ms is None else ms / 1000,
+                           ["-vf", f"scale='min({COVER_WIDTH},iw)':-2", "-q:v", "3"])
+    if result is not None:
+        covers = sorted(PROXY_DIR.glob(f"{vid}.cover-*.jpg"), key=lambda f: f.stat().st_mtime_ns, reverse=True)
+        for old in covers[COVER_KEEP:]:
+            if old != result:
+                old.unlink(missing_ok=True)
+    return result
+
+
+def _cached_frame(vid, thumb, at, encode):
+    """Share frame generation and publish a complete JPEG beside the proxies, rebuilt when the video changes."""
     src = registry.get(vid)
     if not src or not src.is_file():
         return None
@@ -254,7 +277,6 @@ def video_thumb(vid):
         stamp = _file_stamp(src)
     except OSError:
         return None
-    thumb = PROXY_DIR / f"{vid}.jpg"
     key = (str(thumb), str(src), stamp)
     with lock:
         pending = _pending_thumbs.get(key)
@@ -269,14 +291,15 @@ def video_thumb(vid):
         if thumb.is_file() and thumb.stat().st_mtime_ns >= stamp[1]:
             result = thumb
         else:
-            meta = probe(src)
-            length = meta["duration"] if meta else 0
-            at = min(max(1.0, length * 0.1), length / 2) if length else 0
+            if at is None:
+                meta = probe(src)
+                length = meta["duration"] if meta else 0
+                at = min(max(1.0, length * 0.1), length / 2) if length else 0
             PROXY_DIR.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(dir=PROXY_DIR, suffix=".jpg", delete=False) as out:
                 tmp = Path(out.name)
             out = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{at:.2f}", "-i", str(src), "-frames:v", "1",
-                                  "-vf", "scale=320:-2", "-q:v", "5", str(tmp)], capture_output=True)
+                                  *encode, str(tmp)], capture_output=True)
             try:
                 unchanged = _file_stamp(src) == stamp
             except OSError:
@@ -3004,12 +3027,14 @@ class Handler(BaseHTTPRequestHandler):
             recent = store.recent_projects(None if query.get("all") == ["1"] else 3, profile_id)
             for item in recent:
                 src = item.pop("src", None)
+                at = item.pop("at", None)
                 vid = video_id(src) if src else None
-                if not item["thumb"] and src:
-                    source = Path(src)
-                    if source.suffix.lower() in VIDEO_EXTS and source.is_file():
-                        with lock:
-                            registry[vid] = source
+                source = Path(src) if src else None
+                if source and source.suffix.lower() in VIDEO_EXTS and source.is_file():
+                    with lock:
+                        registry[vid] = source
+                    item["cover"] = f"/video-frame/{vid}/{'auto' if at is None else round(at * 1000)}.jpg"
+                    if not item["thumb"]:
                         item["thumb"] = f"/video-thumb/{vid}.jpg"
             return self.send_json(recent)
         if path == "/api/home-project":
@@ -3043,6 +3068,9 @@ class Handler(BaseHTTPRequestHandler):
         if m := re.fullmatch(r"/clip-thumb/([0-9a-f]{64})\.(jpg|png|webp)", path):
             thumb = CLIP_THUMB_DIR / f"{m.group(1)}.{m.group(2)}"
             return self.serve_file(thumb, "image/" + ("jpeg" if m.group(2) == "jpg" else m.group(2))) if thumb.is_file() else self.send_error(404)
+        if m := re.fullmatch(r"/video-frame/([0-9a-f]{12})/(auto|\d{1,10})\.jpg", path):
+            frame = video_frame(m.group(1), None if m.group(2) == "auto" else int(m.group(2)))
+            return self.serve_file(frame, "image/jpeg") if frame else self.send_error(404)
         if m := re.fullmatch(r"/video-thumb/([0-9a-f]{12})\.jpg", path):
             thumb = video_thumb(m.group(1))
             return self.serve_file(thumb, "image/jpeg") if thumb else self.send_error(404)
