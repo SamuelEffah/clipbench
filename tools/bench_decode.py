@@ -1,9 +1,11 @@
 """Time Clipbench's video reads decoded on the CPU and on the Mac's media engine (VideoToolbox), on one of your videos.
 
-    .venv/bin/python tools/bench_decode.py "workspace/clips/Some video.mp4" [start seconds] [length seconds]
+    .venv/bin/python tools/bench_decode.py "workspace/clips/Some video.mp4" [start seconds] [length seconds] [--quick]
 
-Each read runs twice per way, and the faster run is kept. Set CLIPBENCH_NO_HWACCEL=1 to keep the app on the CPU
-if the media engine turns out slower on your Mac.
+--quick skips the whole-video scan, which on a long video takes minutes.
+
+Each read runs twice per way, and the faster run is kept. Clipbench decodes on the CPU unless CLIPBENCH_HWACCEL=1
+is set; set it only if the media engine comes out faster on your Mac.
 """
 import os
 import sys
@@ -30,12 +32,14 @@ def best(run, tries=2):
 
 
 def main():
-    if len(sys.argv) < 2:
+    flags = {a for a in sys.argv[1:] if a.startswith("--")}
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if not args:
         sys.exit(__doc__)
-    src = sys.argv[1]
-    start = float(sys.argv[2]) if len(sys.argv) > 2 else 0.0
-    length = float(sys.argv[3]) if len(sys.argv) > 3 else 30.0
-    if not ffmpeg_env.hw_decode({}):
+    src = args[0]
+    start = float(args[1]) if len(args) > 1 else 0.0
+    length = float(args[2]) if len(args) > 2 else 30.0
+    if not ffmpeg_env.hw_decode({ffmpeg_env.HWACCEL: "1"}):
         sys.exit("This FFmpeg has no VideoToolbox (or this is not a Mac), so there is nothing to compare.")
     reads = {
         "scene cuts + motion, whole video": lambda: video_scan.scan(src, clipper.SCENE_THRESHOLD, clipper.SCENE_MIN_GAP),
@@ -43,13 +47,25 @@ def main():
         f"speaker / layout frames, {length:.0f} s": lambda: list(person_follow.read_frames(src, start, start + length, 10, 640)),
         f"person follow frames, {length:.0f} s": lambda: list(person_follow.read_frames(src, start, start + length)),
     }
-    print(f"{Path(src).name}\n{'read':42s} {'CPU':>8s} {'media engine':>13s}")
+    if "--quick" in flags:
+        reads.pop(next(iter(reads)))
+    fmt = ffmpeg_env.video_format(src)
+    chosen = ("the media engine" if ffmpeg_env.hw_suits(src) else "the CPU, as the media engine cannot decode it") \
+        if os.environ.get(ffmpeg_env.HWACCEL) else f"the CPU (set {ffmpeg_env.HWACCEL}=1 for the media engine)"
+    print(f"{Path(src).name}\nformat: {' '.join(fmt) if fmt else 'unknown'}; Clipbench decodes it on {chosen}")
+    print(f"{'read':42s} {'CPU':>8s} {'media engine':>13s}")
+    suits = ffmpeg_env.hw_suits
+    ffmpeg_env.hw_suits = lambda _src: True  # time the media engine even on formats Clipbench keeps off it
     for name, run in reads.items():
-        os.environ[ffmpeg_env.NO_HWACCEL] = "1"
+        was = os.environ.pop(ffmpeg_env.HWACCEL, None)
         cpu = best(run)
-        os.environ.pop(ffmpeg_env.NO_HWACCEL)
+        os.environ[ffmpeg_env.HWACCEL] = "1"
         hw = best(run)
+        os.environ.pop(ffmpeg_env.HWACCEL)
+        if was is not None:
+            os.environ[ffmpeg_env.HWACCEL] = was
         print(f"{name:42s} {cpu:7.2f}s {hw:12.2f}s   {cpu / hw:4.1f}x")
+    ffmpeg_env.hw_suits = suits
 
 
 if __name__ == "__main__":

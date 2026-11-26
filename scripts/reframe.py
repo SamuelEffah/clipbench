@@ -36,7 +36,7 @@ def read_frames(src, start, end, step=None):
     w = SAMPLE_WIDTH
     h = max(2, round(height * w / width / 2) * 2)
     step = step or sample_step(end - start)
-    for decode in ffmpeg_env.decode_attempts():
+    for decode in ffmpeg_env.decode_attempts(src):
         cmd = ["ffmpeg", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", *decode, "-i", str(src),
                "-an", "-vf", f"fps=1/{step:.3f},scale={w}:{h},format=gray", "-f", "rawvideo", "-"]
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)

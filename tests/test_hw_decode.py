@@ -30,17 +30,38 @@ def make(tmp):
 class Choosing(unittest.TestCase):
     def test_videotoolbox_on_a_mac_whose_ffmpeg_has_it(self):
         with mock.patch.object(ffmpeg_env, "listed_hwaccels", return_value={"videotoolbox"}):
-            self.assertEqual(ffmpeg_env.hw_decode({}, "darwin"), ["-hwaccel", "videotoolbox"])
-            self.assertEqual(ffmpeg_env.hw_decode({}, "linux"), [])
-            self.assertEqual(ffmpeg_env.hw_decode({"CLIPBENCH_NO_HWACCEL": "1"}, "darwin"), [])
+            on = {"CLIPBENCH_HWACCEL": "1"}
+            self.assertEqual(ffmpeg_env.hw_decode(on, "darwin"), ["-hwaccel", "videotoolbox"])
+            self.assertEqual(ffmpeg_env.hw_decode(on, "linux"), [])
+            self.assertEqual(ffmpeg_env.hw_decode({}, "darwin"), [])  # off unless asked for: the CPU was faster
         with mock.patch.object(ffmpeg_env, "listed_hwaccels", return_value={"vulkan"}):
-            self.assertEqual(ffmpeg_env.hw_decode({}, "darwin"), [])
+            self.assertEqual(ffmpeg_env.hw_decode({"CLIPBENCH_HWACCEL": "1"}, "darwin"), [])
 
     def test_the_cpu_is_always_the_last_try(self):
-        with mock.patch.object(ffmpeg_env, "hw_decode", return_value=["-hwaccel", "videotoolbox"]):
-            self.assertEqual(ffmpeg_env.decode_attempts(), [["-hwaccel", "videotoolbox"], []])
+        with mock.patch.object(ffmpeg_env, "hw_decode", return_value=["-hwaccel", "videotoolbox"]), \
+             mock.patch.object(ffmpeg_env, "hw_suits", return_value=True):
+            self.assertEqual(ffmpeg_env.decode_attempts("v.mp4"), [["-hwaccel", "videotoolbox"], []])
         with mock.patch.object(ffmpeg_env, "hw_decode", return_value=[]):
-            self.assertEqual(ffmpeg_env.decode_attempts(), [[]])
+            self.assertEqual(ffmpeg_env.decode_attempts("v.mp4"), [[]])
+
+    def test_only_formats_the_media_engine_decodes_itself(self):
+        cases = {("h264", "yuv420p"): True, ("hevc", "yuv420p10le"): True,
+                 ("h264", "yuv420p10le"): False,  # 10-bit H.264: the media engine cannot decode it
+                 ("h264", "yuv444p"): False, ("vp9", "yuv420p"): False, None: False}
+        for fmt, suits in cases.items():
+            with mock.patch.object(ffmpeg_env, "hw_decode", return_value=["-hwaccel", "videotoolbox"]), \
+                 mock.patch.object(ffmpeg_env, "video_format", return_value=fmt):
+                self.assertEqual(ffmpeg_env.decode_attempts("v.mkv")[0] == ["-hwaccel", "videotoolbox"], suits, fmt)
+
+    def test_reads_the_format_of_a_real_file_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = make(tmp)
+            with mock.patch.dict(ffmpeg_env._formats, clear=True), \
+                 mock.patch.object(ffmpeg_env.subprocess, "run", wraps=subprocess.run) as run:
+                self.assertEqual(ffmpeg_env.video_format(src), ("h264", "yuv420p"))
+                self.assertEqual(ffmpeg_env.video_format(src), ("h264", "yuv420p"))
+            self.assertEqual(run.call_count, 1)
+        self.assertIsNone(ffmpeg_env.video_format(str(Path(tmp) / "gone.mp4")))
 
     def test_reads_the_list_ffmpeg_prints_once(self):
         listing = "Hardware acceleration methods:\nvideotoolbox\n\n"
@@ -118,6 +139,7 @@ class PreviewEncode(unittest.TestCase):
             with mock.patch.object(clipper, "PROXY_DIR", root), \
                  mock.patch.object(clipper, "probe", return_value={"duration": 2, "video": "vp9", "audio": "opus"}), \
                  mock.patch.object(ffmpeg_env, "hw_decode", return_value=["-hwaccel", "videotoolbox"]), \
+                 mock.patch.object(ffmpeg_env, "hw_suits", return_value=True), \
                  mock.patch.object(clipper.subprocess, "Popen", side_effect=launch):
                 clipper.run_proxy(vid, root / "source.mkv")
             self.assertEqual(clipper.proxies[vid]["state"], "ready")

@@ -441,7 +441,7 @@ def scene_path(vid):
 
 def detect_scenes(src):
     """Times (seconds) where the picture cuts hard, from ffmpeg's scene score on a small copy of the video."""
-    for decode in ffmpeg_env.decode_attempts():
+    for decode in ffmpeg_env.decode_attempts(src):
         proc = subprocess.run(
             ["ffmpeg", "-v", "info", "-nostats", *decode, "-i", str(src), "-an", "-sn", "-vf",
              f"scale=320:-2,select='gt(scene,{SCENE_THRESHOLD})',showinfo", "-f", "null", "-"],
@@ -2425,7 +2425,7 @@ def run_proxy(vid, path):
     compatible = (meta.get("video") == "h264" and meta.get("pixel_format") == "yuv420p"
                   and meta.get("audio") in (None, "aac", "mp3"))
     # An encode decodes on the Mac's media engine first, then on the CPU if that fails.
-    encodes = [(decode, encode) for decode in ffmpeg_env.decode_attempts()]
+    encodes = [(decode, encode) for decode in ffmpeg_env.decode_attempts(path)]
     attempts = [((), ["-c", "copy"])] + encodes if compatible else encodes
     for decode, options in attempts:
         cmd = base(decode) + options + ["-movflags", "+faststart", str(tmp)]

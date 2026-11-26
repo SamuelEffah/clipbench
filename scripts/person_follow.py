@@ -46,7 +46,7 @@ def read_frames(src, start, end, fps=FPS, width=WIDTH):
     w, h = probe_size(src)
     out_w, out_h = width, max(2, round(h * width / w / 2) * 2)
     size = out_w * out_h * 3
-    for decode in ffmpeg_env.decode_attempts():
+    for decode in ffmpeg_env.decode_attempts(src):
         cmd = ["ffmpeg", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", *decode, "-i", str(src),
                "-an", "-vf", f"fps={fps},scale={out_w}:{out_h},format=bgr24", "-f", "rawvideo", "-"]
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)

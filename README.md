@@ -40,13 +40,14 @@ the CPU and takes minutes per video.
 
 ### Hardware video decoding
 
-When FFmpeg has VideoToolbox (Homebrew's `ffmpeg-full` does), the scans that find scene cuts
-and motion, the face, speaker, layout and person analyses, and preview encodes decode video on
-the Mac's media engine, leaving the CPU to the detectors. A file the hardware cannot decode, such
-as 10-bit H.264, is decoded on the CPU, and a hardware decode that fails is redone on the CPU.
-`CLIPBENCH_NO_HWACCEL=1` keeps everything on the CPU.
-`.venv/bin/python tools/bench_decode.py "workspace/clips/<video>"` times both on one of your
-videos.
+Clipbench decodes video on the CPU. On an M-series MacBook Air, the Mac's media engine
+(VideoToolbox) read Clipbench's frames 2 to 8 times slower, at 480p and at 1080p, so it is off
+by default. `CLIPBENCH_HWACCEL=1` turns it on for the scene and motion scans, the face, speaker,
+layout and person analyses, and preview encodes, when FFmpeg has VideoToolbox (Homebrew's
+`ffmpeg-full` does). Even then only formats the media engine decodes itself use it: 8-bit H.264
+and 8- or 10-bit HEVC. A hardware decode that fails is redone on the CPU.
+`.venv/bin/python tools/bench_decode.py "workspace/clips/<video>" --quick` times both on one of
+your videos; leave out `--quick` to include the whole-video scan.
 
 ### Faster clip scoring (optional)
 

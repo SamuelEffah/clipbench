@@ -35,7 +35,7 @@ def _frames(stream):
 
 def compute(src, per_sec=PER_SEC):
     """{per_sec, values}: the motion of a video, per_sec samples a second. No values when it cannot be read."""
-    for decode in ffmpeg_env.decode_attempts():
+    for decode in ffmpeg_env.decode_attempts(src):
         cmd = ["ffmpeg", "-v", "error", *decode, "-i", str(src), "-an", "-sn", "-vf",
                f"fps={per_sec},scale={WIDTH}:{HEIGHT},format=gray", "-f", "rawvideo", "-"]
         with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:

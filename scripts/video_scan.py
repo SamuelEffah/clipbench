@@ -30,7 +30,7 @@ def cut_times(log, min_gap):
 
 def scan(src, threshold, min_gap, per_sec=clip_motion.PER_SEC):
     """(scene cut times, motion) for a video, each None when it could not be read: motion is {per_sec, values}."""
-    for decode in ffmpeg_env.decode_attempts():
+    for decode in ffmpeg_env.decode_attempts(src):
         cmd = ["ffmpeg", "-v", "info", "-nostats", *decode, "-i", str(src), "-an", "-sn",
                "-filter_complex", graph(threshold, per_sec),
                "-map", "[s]", "-fps_mode", "passthrough", "-f", "null", "-",
