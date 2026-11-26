@@ -7,6 +7,8 @@ import statistics
 import subprocess
 from pathlib import Path
 
+import ffmpeg_env
+
 SAMPLE_WIDTH = 480
 MAX_SAMPLES = 90
 MAX_SPAN = 180.0
@@ -34,21 +36,24 @@ def read_frames(src, start, end, step=None):
     w = SAMPLE_WIDTH
     h = max(2, round(height * w / width / 2) * 2)
     step = step or sample_step(end - start)
-    cmd = ["ffmpeg", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(src), "-an",
-           "-vf", f"fps=1/{step:.3f},scale={w}:{h},format=gray", "-f", "rawvideo", "-"]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
-    try:
+    for decode in ffmpeg_env.decode_attempts():
+        cmd = ["ffmpeg", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", *decode, "-i", str(src),
+               "-an", "-vf", f"fps=1/{step:.3f},scale={w}:{h},format=gray", "-f", "rawvideo", "-"]
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
         n = 0
-        while True:
-            raw = proc.stdout.read(w * h)
-            if len(raw) < w * h:
-                break
-            yield start + n * step, np.frombuffer(raw, np.uint8).reshape(h, w)
-            n += 1
-    finally:
-        proc.stdout.close()
-        proc.kill()
-        proc.wait()
+        try:
+            while True:
+                raw = proc.stdout.read(w * h)
+                if len(raw) < w * h:
+                    break
+                yield start + n * step, np.frombuffer(raw, np.uint8).reshape(h, w)
+                n += 1
+        finally:
+            proc.stdout.close()
+            proc.kill()
+            proc.wait()
+        if n:
+            return  # a decode that gave nothing is tried again on the CPU
 
 
 class NoFaceDetector(ImportError):

@@ -306,14 +306,15 @@ def wave_path(vid):
 
 def _read_wave_peaks(stream, step):
     """Reduce PCM in bounded chunks, keeping incomplete buckets for the next read."""
+    import numpy as np
     bucket_bytes = step * 2
     pending, raw = b"", []
     while chunk := stream.read(bucket_bytes * 128):
         pending += chunk
         end = len(pending) // bucket_bytes * bucket_bytes
-        samples = array.array("h")
-        samples.frombytes(pending[:end])
-        raw.extend(max(map(abs, samples[i:i + step])) for i in range(0, len(samples), step))
+        # Widened before abs, since -32768 has no 16-bit opposite.
+        samples = np.frombuffer(pending[:end], dtype=np.int16).astype(np.int32)
+        raw.extend(np.abs(samples).reshape(-1, step).max(axis=1).tolist())
         pending = pending[end:]
     if len(pending) >= 2:
         samples = array.array("h")
@@ -440,11 +441,14 @@ def scene_path(vid):
 
 def detect_scenes(src):
     """Times (seconds) where the picture cuts hard, from ffmpeg's scene score on a small copy of the video."""
-    proc = subprocess.run(
-        ["ffmpeg", "-v", "info", "-nostats", "-i", str(src), "-an", "-sn", "-vf",
-         f"scale=320:-2,select='gt(scene,{SCENE_THRESHOLD})',showinfo", "-f", "null", "-"],
-        capture_output=True, text=True)
-    if proc.returncode != 0:
+    for decode in ffmpeg_env.decode_attempts():
+        proc = subprocess.run(
+            ["ffmpeg", "-v", "info", "-nostats", *decode, "-i", str(src), "-an", "-sn", "-vf",
+             f"scale=320:-2,select='gt(scene,{SCENE_THRESHOLD})',showinfo", "-f", "null", "-"],
+            capture_output=True, text=True)
+        if proc.returncode == 0:
+            break
+    else:
         return None
     times = []
     for m in SCENE_TIME_RE.finditer(proc.stderr):
@@ -685,10 +689,13 @@ def run_suggest(vid):
         model = suggest.pick_model(suggest.ollama_models())
         job.update(model=model or "")
         peaks, per_sec = wave.get("peaks", []), wave.get("per_sec", WAVE_PER_SEC)
-        kind = clip_profile.profile(cues, meta["duration"], scenes, peaks, per_sec)
+        motion = load_motion(vid, src)
+        # Handed to the Rust scorer once (when it is built) and used for both the profile and the ranking.
+        fast = suggest.fast_video(cues, meta["duration"], scenes, peaks, per_sec, motion)
+        kind = fast.profile() if fast else clip_profile.profile(cues, meta["duration"], scenes, peaks, per_sec)
         found = suggest.suggest(cues, meta["duration"], scenes, peaks, per_sec, model,
                                 progress=lambda done, total: job.update(pct=round(done / total * 100)), profile=kind,
-                                motion=load_motion(vid, src), partial=lambda clips: job.update(clips=clips, profile=kind))
+                                motion=motion, partial=lambda clips: job.update(clips=clips, profile=kind), fast=fast)
         result = {"state": "ready", "clips": found, "model": model or "", "profile": kind, "version": suggest.VERSION}
         PROXY_DIR.mkdir(parents=True, exist_ok=True)
         suggest_path(vid).write_text(json.dumps(result))
@@ -2408,17 +2415,20 @@ def run_proxy(vid, path):
     PROXY_DIR.mkdir(parents=True, exist_ok=True)
     meta = probe(path) or {"duration": 0}
     tmp = PROXY_DIR / f"{vid}.part.mp4"
-    base = ["ffmpeg", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-i", str(path),
-            "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn", "-map_chapters", "-1"]
+    def base(decode=()):
+        return ["ffmpeg", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", *decode, "-i", str(path),
+                "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn", "-map_chapters", "-1"]
     encode = ["-vf", "scale=-2:540", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-g", "15",
               "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k"]
     # Some sources only need a browser-compatible container. Copy their streams
     # instead of encoding the entire video, with the established encode as fallback.
     compatible = (meta.get("video") == "h264" and meta.get("pixel_format") == "yuv420p"
                   and meta.get("audio") in (None, "aac", "mp3"))
-    attempts = [["-c", "copy"], encode] if compatible else [encode]
-    for options in attempts:
-        cmd = base + options + ["-movflags", "+faststart", str(tmp)]
+    # An encode decodes on the Mac's media engine first, then on the CPU if that fails.
+    encodes = [(decode, encode) for decode in ffmpeg_env.decode_attempts()]
+    attempts = [((), ["-c", "copy"])] + encodes if compatible else encodes
+    for decode, options in attempts:
+        cmd = base(decode) + options + ["-movflags", "+faststart", str(tmp)]
         # Progress is read from stdout. A file for stderr avoids a full error
         # pipe deadlocking the sole converter while stdout waits for completion.
         with tempfile.TemporaryFile() as errors:

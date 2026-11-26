@@ -7,6 +7,7 @@ import subprocess
 import threading
 
 import clip_motion
+import ffmpeg_env
 
 TIME_RE = re.compile(r"pts_time:(\d+(?:\.\d+)?)")
 
@@ -29,17 +30,19 @@ def cut_times(log, min_gap):
 
 def scan(src, threshold, min_gap, per_sec=clip_motion.PER_SEC):
     """(scene cut times, motion) for a video, each None when it could not be read: motion is {per_sec, values}."""
-    cmd = ["ffmpeg", "-v", "info", "-nostats", "-i", str(src), "-an", "-sn", "-filter_complex", graph(threshold, per_sec),
-           "-map", "[s]", "-fps_mode", "passthrough", "-f", "null", "-",
-           "-map", "[m]", "-f", "rawvideo", "-"]
-    log = []
-    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace") as proc:
-        # showinfo writes to stderr while the motion frames fill stdout, so both are drained at once.
-        reader = threading.Thread(target=lambda: log.append(proc.stderr.read()), daemon=True)
-        reader.start()
-        values = clip_motion.from_frames(clip_motion._frames(proc.stdout.buffer))
-        reader.join()
-        failed = proc.wait() != 0
-    if failed:
-        return None, None
-    return cut_times("".join(log), min_gap), {"per_sec": per_sec, "values": values}
+    for decode in ffmpeg_env.decode_attempts():
+        cmd = ["ffmpeg", "-v", "info", "-nostats", *decode, "-i", str(src), "-an", "-sn",
+               "-filter_complex", graph(threshold, per_sec),
+               "-map", "[s]", "-fps_mode", "passthrough", "-f", "null", "-",
+               "-map", "[m]", "-f", "rawvideo", "-"]
+        log = []
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace") as proc:
+            # showinfo writes to stderr while the motion frames fill stdout, so both are drained at once.
+            reader = threading.Thread(target=lambda: log.append(proc.stderr.read()), daemon=True)
+            reader.start()
+            values = clip_motion.from_frames(clip_motion._frames(proc.stdout.buffer))
+            reader.join()
+            failed = proc.wait() != 0
+        if not failed:
+            return cut_times("".join(log), min_gap), {"per_sec": per_sec, "values": values}
+    return None, None

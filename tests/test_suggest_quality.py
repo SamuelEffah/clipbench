@@ -25,7 +25,8 @@ class SuggestQuality(unittest.TestCase):
     def test_quiet_sections_reach_model_even_if_one_section_is_loud(self):
         items = [{'in': i, 'out': i + 9, 'text': 'Loud!', 'score': 1} for i in range(100)]
         items += [{'in': 800, 'out': 812, 'text': 'A quiet reveal.', 'score': .1}]
-        with mock.patch.object(suggest, 'candidates', return_value=items), mock.patch.object(suggest, 'heuristic', side_effect=lambda it, *_: it['score']), mock.patch.object(suggest, 'llm_scores', return_value={}) as rank:
+        # Stands in for the Python scoring steps, so the Rust scorer (which never calls them) is kept out of it.
+        with mock.patch.dict('os.environ', {'CLIPBENCH_NO_RUST': '1'}), mock.patch.object(suggest, 'candidates', return_value=items), mock.patch.object(suggest, 'heuristic', side_effect=lambda it, *_: it['score']), mock.patch.object(suggest, 'llm_scores', return_value={}) as rank:
             suggest.suggest([], 1000, [], [], 20, model='local')
         shortlist = rank.call_args.args[0]
         self.assertTrue(any('quiet reveal' in it['text'] for it in shortlist))

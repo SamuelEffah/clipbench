@@ -6,10 +6,15 @@ if [[ "$(uname -s)" != Darwin ]]; then
   echo 'This starter currently supports macOS (the renderer uses macOS fonts).' >&2
   exit 1
 fi
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --ai ) ]]; then
-  echo 'Usage: ./setup.sh [--ai]' >&2
-  exit 2
-fi
+ai=false
+rust=false
+for arg in "$@"; do
+  case "$arg" in
+    --ai) ai=true ;;
+    --rust) rust=true ;;
+    *) echo 'Usage: ./setup.sh [--ai] [--rust]' >&2; exit 2 ;;
+  esac
+done
 if ! command -v brew >/dev/null; then
   echo 'Install Homebrew from https://brew.sh, then rerun ./setup.sh.' >&2
   exit 1
@@ -30,11 +35,16 @@ fi
 "$PYTHON" -m venv .venv
 .venv/bin/python -m pip install --upgrade pip
 requirements=requirements.txt
-if [[ "${1:-}" == --ai ]]; then requirements=requirements-ai.txt; fi
+if $ai; then requirements=requirements-ai.txt; fi
 .venv/bin/python -m pip install -r "$requirements"
 export PATH="$PWD/.venv/bin:$PATH"
 .venv/bin/python tools/relocate.py
 .venv/bin/python tools/workspace.py
-if [[ "${1:-}" == --ai ]]; then .venv/bin/python tools/setup_models.py; fi
+if $ai; then .venv/bin/python tools/setup_models.py; fi
+if $rust; then
+  # Clip scoring compiled from Rust: same clips and scores as the Python, 20-100x faster. Optional.
+  command -v cargo >/dev/null || brew install rust
+  .venv/bin/python -m pip install ./rust/clipbench_core
+fi
 .venv/bin/python tools/check_setup.py
 echo 'Ready. Start with ./start.sh'

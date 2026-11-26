@@ -15,7 +15,8 @@ def include(name):
     path = PurePosixPath(name)
     return (name in FILES or
             (path.parts[0] == "scripts" and path.suffix in {".py", ".js", ".css", ".html", ".xml"}) or
-            (path.parts[0] == "tools" and path.suffix == ".py"))
+            (path.parts[0] == "tools" and path.suffix == ".py") or
+            (path.parts[0] == "rust" and path.suffix in {".rs", ".toml", ".lock"}))
 
 
 def export(destination, root=ROOT):

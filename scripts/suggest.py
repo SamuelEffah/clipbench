@@ -15,6 +15,13 @@ import clip_moments
 import clip_beat
 import clip_profile
 
+try:
+    # The same scoring compiled from Rust (rust/clipbench_core, built by ./setup.sh --rust). Optional: without it,
+    # or with CLIPBENCH_NO_RUST set, everything below runs as written. Both give the same clips and scores.
+    import clipbench_core
+except ImportError:
+    clipbench_core = None
+
 MIN_LEN = 8.0
 MAX_LEN = 60.0
 VERSION = 15
@@ -391,10 +398,31 @@ def finished(items, scores=None):
     return [{k: v for k, v in it.items() if k not in {"before", "after", "silent"}} for it in spread_out(out, KEEP)]
 
 
-def suggest(cues, duration, scenes, peaks, per_sec, model=None, progress=None, profile=None, motion=None, partial=None):
-    """Best nonoverlapping clips; local semantic ranking is optional. The video's profile sets how much loudness, wording, motion and the opening count.
-    `partial` gets the best list so far after each answer from the model, since scoring one excerpt at a time takes a while."""
-    profile = profile or clip_profile.profile(cues, duration, scenes, peaks, per_sec)
+def _as_track(values):
+    """Loudness peaks as bytes when they fit (0 to 255), which crosses into Rust far faster than a list."""
+    try:
+        return bytes(values)
+    except (TypeError, ValueError):
+        return values
+
+
+def fast_video(cues, duration, scenes, peaks, per_sec, motion=None):
+    """One video's inputs handed to the Rust scorer, to profile and score as often as needed; None to score in
+    Python instead: the module is not built, copies an older version of this scoring, CLIPBENCH_NO_RUST is set, or the
+    inputs are not plain numbers and text."""
+    if clipbench_core is None or os.environ.get("CLIPBENCH_NO_RUST"):
+        return None
+    if getattr(clipbench_core, "SUGGEST_VERSION", None) != VERSION:
+        # Scoring here changed since the Rust copy was written: use this one until the copy catches up.
+        return None
+    try:
+        return clipbench_core.Video(cues, duration, scenes, _as_track(peaks), per_sec, motion)
+    except (TypeError, ValueError, OverflowError, IndexError, KeyError, AttributeError):
+        return None
+
+
+def scored(cues, duration, scenes, peaks, per_sec, profile, motion=None):
+    """Every candidate, scored and with the length penalty applied, as the model gets them to rank."""
     weights = clip_profile.weights(profile)
     if profile.get("steady"):
         # Sung words are not dialogue: the stretches come from the sound, the picture and the beat.
@@ -412,6 +440,23 @@ def suggest(cues, duration, scenes, peaks, per_sec, model=None, progress=None, p
         score_item(it, cuts, peaks, per_sec, weights, motion)
     for it in items:
         it["score"] *= length_fit(it["out"] - it["in"])
+    return items
+
+
+def suggest(cues, duration, scenes, peaks, per_sec, model=None, progress=None, profile=None, motion=None, partial=None,
+            fast=None):
+    """Best nonoverlapping clips; local semantic ranking is optional. The video's profile sets how much loudness, wording, motion and the opening count.
+    `partial` gets the best list so far after each answer from the model, since scoring one excerpt at a time takes a while.
+    `fast` is this video's fast_video, when the caller already made one."""
+    fast = fast or fast_video(cues, duration, scenes, peaks, per_sec, motion)
+    if fast is not None:
+        profile = profile or fast.profile()
+        if not model:
+            return fast.suggest(profile)
+        items = fast.items(profile)
+    else:
+        profile = profile or clip_profile.profile(cues, duration, scenes, peaks, per_sec)
+        items = scored(cues, duration, scenes, peaks, per_sec, profile, motion)
     spoken = [it for it in items if it["text"]]
     if model and spoken:
         # The model reads words, so a stretch with none is ranked by its sound alone. Shortlisted items it never

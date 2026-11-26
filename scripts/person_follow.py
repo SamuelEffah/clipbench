@@ -8,6 +8,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import ffmpeg_env
+
 import numpy as np
 
 MODEL = Path(__file__).parent / "models" / "yolo11n.pt"
@@ -43,21 +45,25 @@ def read_frames(src, start, end, fps=FPS, width=WIDTH):
     from reframe import probe_size
     w, h = probe_size(src)
     out_w, out_h = width, max(2, round(h * width / w / 2) * 2)
-    cmd = ["ffmpeg", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(src), "-an",
-           "-vf", f"fps={fps},scale={out_w}:{out_h},format=bgr24", "-f", "rawvideo", "-"]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
     size = out_w * out_h * 3
-    try:
+    for decode in ffmpeg_env.decode_attempts():
+        cmd = ["ffmpeg", "-loglevel", "error", "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", *decode, "-i", str(src),
+               "-an", "-vf", f"fps={fps},scale={out_w}:{out_h},format=bgr24", "-f", "rawvideo", "-"]
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
         n = 0
-        while True:
-            raw = proc.stdout.read(size)
-            if len(raw) < size:
-                break
-            yield start + n / fps, np.frombuffer(raw, np.uint8).reshape(out_h, out_w, 3)
-            n += 1
-    finally:
-        proc.stdout.close()
-        proc.kill()
+        try:
+            while True:
+                raw = proc.stdout.read(size)
+                if len(raw) < size:
+                    break
+                yield start + n / fps, np.frombuffer(raw, np.uint8).reshape(out_h, out_w, 3)
+                n += 1
+        finally:
+            proc.stdout.close()
+            proc.kill()
+            proc.wait()
+        if n:
+            return  # a decode that gave nothing is tried again on the CPU
 
 
 def is_cut(prev, frame):

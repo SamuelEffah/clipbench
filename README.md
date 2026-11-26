@@ -38,6 +38,35 @@ Run `./setup.sh --ai` before finding clips. Without it there is no speech engine
 listening either stops with a hint or, if a `whisper` command is on your PATH, runs on
 the CPU and takes minutes per video.
 
+### Hardware video decoding
+
+When FFmpeg has VideoToolbox (Homebrew's `ffmpeg-full` does), the scans that find scene cuts
+and motion, the face, speaker, layout and person analyses, and preview encodes decode video on
+the Mac's media engine, leaving the CPU to the detectors. A file the hardware cannot decode, such
+as 10-bit H.264, is decoded on the CPU, and a hardware decode that fails is redone on the CPU.
+`CLIPBENCH_NO_HWACCEL=1` keeps everything on the CPU.
+`.venv/bin/python tools/bench_decode.py "workspace/clips/<video>"` times both on one of your
+videos.
+
+### Faster clip scoring (optional)
+
+```sh
+./setup.sh --rust
+```
+
+This builds `rust/clipbench_core`, a Rust copy of the clip scoring in `scripts/suggest.py`
+(with `clip_hook`, `clip_moments`, `clip_beat` and `clip_profile`). It picks the same clips
+with the same scores and reasons, 20 to 100 times faster: under a millisecond to rank a
+23-minute episode once it is loaded. It needs a Rust compiler, which setup installs with
+Homebrew when `cargo` is missing.
+
+Without it, or with `CLIPBENCH_NO_RUST=1`, the Python scores as before. The Python stays the
+reference: after changing the scoring, make the same change in
+`rust/clipbench_core/src/score.rs`, rerun `./setup.sh --rust` and run
+`tests/test_rust_scoring.py`, which fails when the two disagree. Until then the app uses the
+Python on its own, because the Rust copy only runs while its `SUGGEST_VERSION` matches
+`suggest.VERSION`. `rust/clipbench_core/bench.py` times both on a real video.
+
 ## Connect YouTube
 
 1. In Google Cloud Console, enable the YouTube Data API v3 and create an OAuth client of type Desktop app.

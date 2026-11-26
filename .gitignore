@@ -10,6 +10,7 @@ coverage.xml
 .coverage
 htmlcov/
 dist/
+rust/*/target/
 
 # Local media, projects, generated outputs, and user configuration all live in the workspace
 /workspace/
