@@ -46,12 +46,12 @@ To choose an installed Ollama model for one launch, run:
 CLIPBENCH_LLM=qwen2.5:3b ./start.sh
 ```
 
-| Variable | Purpose |
-| --- | --- |
-| `CLIPBENCH_WORKSPACE` | Override the workspace directory. |
-| `CLIPBENCH_DATA` | Override where the database and account settings live. |
-| `CLIPBENCH_LLM` | Choose an installed Ollama model. |
-| `OLLAMA_HOST` | Override the Ollama server. Defaults to `http://127.0.0.1:11434`. |
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `CLIPBENCH_WORKSPACE` | Workspace directory | `workspace/` in the Clipbench folder |
+| `CLIPBENCH_DATA` | Database and account settings directory | `$CLIPBENCH_WORKSPACE/data` |
+| `CLIPBENCH_LLM` | Ollama model used for suggestions and topic searches | Automatically chosen from installed models |
+| `OLLAMA_HOST` | Ollama server URL | `http://127.0.0.1:11434` |
 
 ## Development
 
