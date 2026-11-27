@@ -38,6 +38,14 @@ Each profile has its own projects and YouTube connection.
 
 ## Configuration
 
+Clipbench reads environment variables from the shell at launch. It does not load a `.env` file.
+
+To choose an installed Ollama model for one launch, run:
+
+```sh
+CLIPBENCH_LLM=qwen2.5:3b ./start.sh
+```
+
 | Variable | Purpose |
 | --- | --- |
 | `CLIPBENCH_WORKSPACE` | Override the workspace directory. |
