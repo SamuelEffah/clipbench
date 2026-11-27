@@ -167,6 +167,8 @@ def pick_model(models):
     wanted = os.environ.get("CLIPBENCH_LLM")
     if wanted:
         return wanted if wanted in models else None
+    text_models = [m for m in models if not m.startswith(("qwen3-vl", "qwen2.5vl"))]
+    models = text_models or models
     for prefix in ("qwen3", "qwen2.5", "llama3", "gemma", "mistral"):
         for m in models:
             if m.startswith(prefix) and "embed" not in m:

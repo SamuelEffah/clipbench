@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
@@ -111,6 +112,21 @@ class PublisherTest(unittest.TestCase):
         state = pub.state("s")
         self.assertEqual(state["state"], "error")
         self.assertIn("quota", state["message"].lower())
+
+    def test_upload_can_fail_before_start_returns(self):
+        pub = self.make(
+            ok(json.dumps({"access_token": "a", "refresh_token": "r", "expires_in": 3600})), channel(),
+            ok('HTTP/2 403\r\n\r\n{"error":{"errors":[{"reason":"quotaExceeded"}]}}'))
+        pub.finish_connect(8765, {"code": ["c"], "state": [self.connect(pub)]})
+
+        def finish_before_return(thread):
+            thread.run()
+
+        with patch("publisher.threading.Thread.start", finish_before_return):
+            started = pub.start_upload("s", self.video, "T", "D")
+        self.assertEqual(started, {"state": "uploading", "pct": 0})
+        self.assertEqual(pub.state("s")["state"], "error")
+        self.assertIn("quota", pub.state("s")["message"].lower())
 
     def test_rejected_token_during_upload_disconnects(self):
         pub = self.make(

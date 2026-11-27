@@ -1122,10 +1122,6 @@ function usePreviewPlayers(on) {
   }
 }
 
-function warmCuts() {
-  for (const c of [...state.project.clips, ...(state.project.other || [])]) requestCut(c);
-}
-
 function setMode(mode) {
   if (mode === state.mode) return;
   if (streaming()) leaveLive();
@@ -1143,7 +1139,6 @@ function setMode(mode) {
   render();
   if (mode === "short") {
     usePreviewPlayers(true);
-    warmCuts();
     showShortPreview();
   }
 }

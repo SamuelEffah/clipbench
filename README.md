@@ -38,6 +38,26 @@ Run `./setup.sh --ai` before finding clips. Without it there is no speech engine
 listening either stops with a hint or, if a `whisper` command is on your PATH, runs on
 the CPU and takes minutes per video.
 
+### Find clips with a prompt
+
+Click **Find clips** for standard suggestions. Shift-click it, or focus the
+button and press Shift+Enter, to search the video’s dialogue with a prompt, such as
+“Find clips where LeBron James is mentioned.” Exact mentions use the transcript
+directly. Broader prompts use a local Ollama model. Click a result’s timestamped
+quote to play from its subtitle cue, or keep the surrounding clip.
+
+### Benchmark local video import
+
+```sh
+.venv/bin/python tools/bench_import.py "/path/to/episode.mkv"
+```
+
+The benchmark starts Clipbench with a fresh temporary workspace and times upload,
+library refresh, preview conversion when needed, and reading the served media metadata.
+Use a typical source video for your workflow. FFprobe reads the preview over HTTP,
+so the timing excludes browser rendering and optional background transcription and
+suggestions. Use `--timeout SECONDS` for imports that need more than 10 minutes.
+
 ### Hardware video decoding
 
 Clipbench decodes video on the CPU. On an M-series MacBook Air, the Mac's media engine

@@ -1701,7 +1701,7 @@ body[data-mode="clip"] #mediaPanel:has(.streamers.folded) .srcs{flex:1 1 0;max-h
 /* The suggestions take five sixths of what the panel has left and scroll inside it, so a short pane still shows several. */
 body[data-mode="clip"] #panelClip #suggest:not([hidden]){flex:5 1 0;max-height:none;min-height:160px;overflow:hidden}
 #suggest .sglist{flex:1 1 auto;min-height:0}
-#suggest .sghead,#suggest .sgbasis,#suggest .sgreview{flex:none}
+#suggest .sghead,#suggest .sgreview{flex:none}
 .sghead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 4px 14px;font-size:12px}
 .sglist{overflow-y:auto;padding:0 6px 8px}
 .sg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer}
@@ -2165,15 +2165,13 @@ body[data-mode="short"] .theater{padding-left:108px}
 #suggest .sgquote{display:-webkit-box;-webkit-line-clamp:3;font-size:13px;line-height:1.5;margin-top:12px;color:var(--text)}
 #suggest .sgreason{display:block;margin-top:8px;font-size:11px;line-height:1.5;color:var(--dim)}
 .sgdetails{margin-top:10px;color:var(--dim);font-size:11px;line-height:1.5}
-.sgdetails summary,.sgmethod summary{cursor:pointer}
+.sgdetails summary{cursor:pointer}
 .sgdetails>div{padding-top:6px}
 #suggest .sgactions{display:flex;gap:8px;margin-top:12px}
 #suggest .sgactions button{justify-content:center;min-height:36px;flex:1;font-size:12px;border:1px solid var(--line)}
 #suggest .sgkeep{background:var(--accent-soft);color:var(--accent);border-color:transparent}
 #suggest .sgkeep[aria-pressed="true"]{background:var(--accent);color:var(--accent-foreground)}
 #suggest .sgskip[aria-pressed="true"]{background:var(--raised);color:var(--text);border-color:var(--dim)}
-.sgmethod{margin:0 14px 12px;color:var(--dim);font-size:11px}
-.sgmethod .sgbasis{display:block;padding:8px 0 0;margin:0;line-height:1.5}
 #suggest .sgreview{gap:8px;font-size:11px}
 #suggest .sgreview button{min-height:36px;padding:7px 10px;flex:none}
 #suggest .sgreview button:not(:disabled){background:var(--accent);color:var(--accent-foreground)}
@@ -2184,7 +2182,6 @@ body[data-mode="short"] .theater{padding-left:108px}
 body[data-mode="clip"] #panelClip:has(#suggest:not([hidden])) #tray,
 body[data-mode="clip"] #panelClip:has(#suggest:not([hidden])) #dlisten{display:none}
 body[data-mode="clip"] #panelClip #suggest:not([hidden]){flex:1;min-height:0}
-#suggest .sgmethod{flex:none}
 #suggest .sgcard{align-self:start}
 @media(max-width:760px){body[data-mode="clip"]:not(.source-empty) .right{min-height:520px}}
 @media(max-width:1100px){
@@ -2418,3 +2415,55 @@ body[data-mode="clip"] .buf-ticks{padding-top:7px;font-size:10px;color:var(--dim
 .cstrip .save-status{font:400 11px var(--ui);color:var(--dim);background:transparent;padding:6px;border:0;white-space:nowrap;cursor:default;opacity:1}
 .cstrip .save-status.bad{color:var(--warn);cursor:pointer}
 .cstrip .save-status.bad:hover{background:var(--raised)}
+
+
+.suggest-prompt{
+  position:fixed;inset:auto;margin:0;width:min(340px,calc(100vw - 24px));padding:10px;
+  max-height:calc(100dvh - 24px);overflow:auto;
+  border:1px solid #3f3f46;border-radius:11px;background:var(--panel2);color:var(--text);
+  box-shadow:0 4px 10px #0005,0 16px 36px #0007;
+}
+.suggest-prompt-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:0 2px 8px 4px;
+}
+#suggestPromptTitle{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:550;color:#d5d3db}
+#suggestPromptTitle .i{width:13px;height:13px;color:var(--dim);transform:translateY(-1px)}
+#suggestPromptCancel{
+  display:grid;place-items:center;width:24px;height:24px;padding:0;
+  border-radius:5px;color:#b6b4be;
+}
+#suggestPromptCancel .i{width:14px;height:14px}
+.suggest-prompt-row{
+  display:flex;align-items:flex-end;gap:8px;padding:5px;
+  border:1px solid #43434c;border-radius:7px;background:var(--bg);
+}
+.suggest-prompt-row:focus-within{border-color:#8d86be}
+#suggestPromptText{
+  display:block;min-width:0;flex:1 1 auto;resize:none;
+  padding:6px 5px;min-height:50px;max-height:min(112px,35dvh);overflow:auto;
+  border:0;background:transparent;color:inherit;font:inherit;line-height:1.45;
+}
+@supports(field-sizing:content){#suggestPromptText{field-sizing:content}}
+#suggestPromptText:focus{outline:none}
+#suggestPromptText::placeholder{color:#a19faa;opacity:1}
+#suggestPromptSubmit{
+  flex:none;justify-content:center;min-height:32px;padding:5px 11px;
+  border-radius:5px;background:var(--accent);color:var(--accent-foreground);font-size:12px;font-weight:600;
+}
+#suggestPromptSubmit:hover:enabled{background:var(--accent-hover)}
+#suggestPromptSubmit:disabled{background:#303038;color:#a8a6b1;cursor:default}
+.sgprompt{margin:0 0 8px;color:var(--dim);overflow-wrap:anywhere}
+
+.sgprompt-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:4px 14px 8px}
+.sgprompt-row .sgprompt{margin:0}
+#suggestEdit{
+  flex:none;padding:2px 0;background:transparent;color:var(--dim);
+  font-size:11px;text-underline-offset:2px;white-space:nowrap;
+}
+#suggestEdit:hover{color:var(--text);text-decoration:underline}
+.sgalternatives button{padding:4px 8px;border:1px solid var(--line2);border-radius:6px;white-space:nowrap}
+.sgalternatives{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;color:var(--dim);font-size:12px}
+#suggest .sgevidence{text-align:left;width:100%}
+#suggest .sgevidence .num{color:var(--accent);margin-right:4px}
+#suggest .sgevidence:hover{text-decoration:underline}

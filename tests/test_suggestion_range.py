@@ -8,7 +8,7 @@ from pathlib import Path
 class SuggestionRange(unittest.TestCase):
     def test_preview_ranges_clip_to_view_and_disappear_outside_review(self):
         source = (Path(__file__).resolve().parents[1] / 'scripts/clipper_ui/suggest.js').read_text()
-        helper = 'function paintSuggestionRange() {' + source.split('function paintSuggestionRange() {', 1)[1].split('\nconst PROFILE_NOTE', 1)[0]
+        helper = 'function paintSuggestionRange() {' + source.split('function paintSuggestionRange() {', 1)[1].split('\nconst partsNote', 1)[0]
         script = r'''
 const assert = require('node:assert/strict');
 let elements = [];

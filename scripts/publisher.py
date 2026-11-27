@@ -93,11 +93,12 @@ class Publisher:
             if self.live.get(short, {}).get("state") == "uploading":
                 return dict(self.live[short])
             upload_id = self.store.add_upload(short, title.strip(), yt.UPLOAD_PRIVACY)
-            self.live[short] = {"state": "uploading", "pct": 0}
+            started = {"state": "uploading", "pct": 0}
+            self.live[short] = started
         thread = threading.Thread(target=self._run_upload, args=(short, upload_id, token, video_path, title, description), daemon=True)
         self.threads[short] = thread
         thread.start()
-        return dict(self.live[short])
+        return dict(started)
 
     def _run_upload(self, short, upload_id, token, video_path, title, description):
         def progress(pct):

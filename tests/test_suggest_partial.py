@@ -60,7 +60,7 @@ class RunningSearchHandsOverItsPartialList(unittest.TestCase):
 class PaintingAListStillFilling(unittest.TestCase):
     def test_a_running_search_with_moments_shows_them_with_how_far_it_is(self):
         source = (UI / "suggest.js").read_text()
-        paint = "const PROFILE_NOTE" + source.split("const PROFILE_NOTE", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
+        paint = "const partsNote" + source.split("const partsNote", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
         script = r'''
 const assert = require("node:assert/strict");
 const state = {current: {id: "v", path: "/v.mp4"}, project: {clips: []}};
@@ -80,6 +80,7 @@ paintSuggest();
 assert.equal(box.hidden, false);
 assert.equal((box.innerHTML.match(/class="sg sgcard"/g) || []).length, 3, "every moment scored so far is listed");
 assert.match(box.innerHTML, /3 so far, 40% scored/);
+assert.doesNotMatch(box.innerHTML, /How moments are selected/);
 assert.match(box.innerHTML, /aria-label="Preview moment 1"/);
 assert.match(box.innerHTML, /aria-label="Keep moment 1"/);
 assert.match(box.innerHTML, /aria-label="Skip moment 1"/);

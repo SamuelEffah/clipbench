@@ -58,6 +58,7 @@ import video_scan
 import clip_profile
 import learning
 import suggest
+import targeted_clips
 import person_follow
 import speaker_follow
 import auto_layout
@@ -917,6 +918,76 @@ def start_suggest(vid):
         suggest_jobs[vid] = {"state": "working", "pct": 0, "model": ""}
     threading.Thread(target=run_suggest, args=(vid,), daemon=True).start()
     return {"state": "working", "pct": 0, "model": ""}
+
+
+targeted_jobs = OrderedDict()
+TARGETED_JOBS_LIMIT = 32
+
+
+def start_targeted(vid, body):
+    src = registry.get(vid)
+    if not src or not Path(src).is_file():
+        raise ValueError("Pick a video first")
+    if not isinstance(body, dict) or not isinstance(body.get("prompt"), str):
+        raise ValueError("Enter a search prompt")
+    prompt = body["prompt"].strip()
+    if not 0 < len(prompt) <= targeted_clips.MAX_PROMPT:
+        raise ValueError("Enter a prompt of up to 400 characters")
+    if body.get("mode", "dialogue") != "dialogue" or "reference" in body:
+        raise ValueError("Prompt searches use dialogue only")
+    stamp = Path(src).stat()
+    key = json.dumps([str(src), stamp.st_size, stamp.st_mtime_ns, prompt])
+    jid = hashlib.sha256(key.encode()).hexdigest()[:24]
+    with lock:
+        previous = targeted_jobs.get(jid)
+        if previous and previous["state"] != "error":
+            targeted_jobs.move_to_end(jid)
+            return {"id": jid, **previous}
+        if any(job["state"] == "working" for job in targeted_jobs.values()):
+            raise ValueError("Wait for the current prompt search to finish")
+        targeted_jobs[jid] = {"state": "working", "pct": 0, "clips": []}
+        targeted_jobs.move_to_end(jid)
+        if len(targeted_jobs) > TARGETED_JOBS_LIMIT:
+            targeted_jobs.popitem(last=False)
+    threading.Thread(target=run_targeted, args=(jid, vid, src, prompt), daemon=True).start()
+    return {"id": jid, "state": "working", "pct": 0, "clips": []}
+
+
+def run_targeted(jid, vid, src, prompt):
+    def update(**fields):
+        with lock:
+            targeted_jobs[jid] = {**targeted_jobs[jid], **fields}
+
+    try:
+        phrase = targeted_clips.exact_phrase(prompt)
+        model = targeted_clips.choose_model() if phrase is None else ""
+        update(model=model, message="Reading dialogue")
+        cues = dialogue_cues(src)
+        if cues is None:
+            update(message="Transcribing the video")
+            status = start_index(vid)
+            wait_while(lambda: index_jobs.get(vid, {}).get("state") == "working")
+            status = index_jobs.get(vid, status)
+            if status["state"] != "ready":
+                raise ValueError(status.get("message") or WHISPER_HINT)
+            cues = dialogue_cues(src)
+        meta = probe(src)
+        if not meta:
+            raise ValueError("Couldn't read this video")
+        update(message="Finding matching dialogue")
+        if phrase is not None:
+            clips = targeted_clips.exact_matches(meta["duration"], cues or [], phrase)
+            alternatives = [] if clips else targeted_clips.close_spellings(cues or [], phrase)
+        else:
+            clips = targeted_clips.find(meta["duration"], cues or [], prompt, model,
+                                        lambda pct, clips: update(pct=pct, clips=clips))
+            alternatives = []
+        update(state="ready", pct=100, clips=clips, alternatives=alternatives, message="")
+    except ValueError as err:
+        update(state="error", message=str(err))
+    except Exception:
+        log.exception("prompt search failed for %s", vid)
+        update(state="error", message="Couldn't finish the prompt search. Check the video and local Ollama model.")
 
 
 PREPARE_POLL = 1.0
@@ -2235,6 +2306,18 @@ def indexed_cut(src, start, end):
     return cid if cid and cut_path(cid).is_file() else None
 
 
+def favorites_with_cuts(favorites):
+    """Return cached cut IDs for Saved without starting any encodes."""
+    items = []
+    for favorite in favorites:
+        try:
+            cid = indexed_cut(favorite["src"], float(favorite["in"]), float(favorite["out"]))
+        except (KeyError, TypeError, ValueError, OverflowError):
+            cid = None
+        items.append({**favorite, "cut_id": cid})
+    return items
+
+
 def start_cut(src, start, end):
     """Save one clip as its own small file, so playing it never has to seek inside the whole source."""
     saved = indexed_cut(src, start, end)
@@ -2992,7 +3075,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(streamers.load(STREAMER_FILE))
         if path == "/api/favorites":
             try:
-                return self.send_json(store.list_favorites(project_arg(parse_qs(urlparse(self.path).query))))
+                query = parse_qs(urlparse(self.path).query)
+                favorites = store.list_favorites(project_arg(query))
+                if query.get("include_cuts") == ["1"]:
+                    favorites = favorites_with_cuts(favorites)
+                return self.send_json(favorites)
             except ValueError as err:
                 return self.send_json({"error": str(err)}, 400)
         if path == "/api/projects":
@@ -3104,6 +3191,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(search_dialogue(query.get("q", [""])[0][:120], project_arg(query)))
             except ValueError as err:
                 return self.send_json({"error": str(err)}, 400)
+        if m := re.fullmatch(r"/api/targeted-clips/([0-9a-f]{24})", path):
+            with lock:
+                job = targeted_jobs.get(m.group(1))
+            return self.send_json(job or {"state": "error", "message": "Prompt search expired. Run it again."})
         if m := re.fullmatch(r"/api/suggest/([0-9a-f]{12})", path):
             return self.send_json(get_suggest(m.group(1)))
         if m := re.fullmatch(r"/api/review/([0-9a-f]{12})", path):
@@ -3168,6 +3259,13 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if m := re.fullmatch(r"/api/proxy/([0-9a-f]{12})", path):
             return self.send_json(start_proxy(m.group(1)))
+        if m := re.fullmatch(r"/api/targeted-clips/([0-9a-f]{12})", path):
+            try:
+                if not 0 < int(self.headers.get("Content-Length") or 0) <= targeted_clips.MAX_BODY:
+                    raise ValueError("Enter a prompt of up to 400 characters")
+                return self.send_json(start_targeted(m.group(1), self.read_json()))
+            except (ValueError, OSError) as err:
+                return self.send_json({"error": str(err)}, 400)
         if m := re.fullmatch(r"/api/suggest/([0-9a-f]{12})", path):
             return self.send_json(start_suggest(m.group(1)))
         if m := re.fullmatch(r"/api/remove-video/([0-9a-f]{12})", path):
@@ -3549,13 +3647,12 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     atexit.register(recorder.stop)
     atexit.register(recorder.clear)
-    threading.Thread(target=warm_cuts, daemon=True).start()
     try:
         server = LoggedServer(("127.0.0.1", a.port), Handler)
     except OSError as err:
         sys.exit(f"Can't start on port {a.port}: {err.strerror}. Is the clip bench already running? "
                  f"Stop it, or use --port to pick another.")
-    url = f"http://127.0.0.1:{a.port}/"
+    url = f"http://127.0.0.1:{server.server_port}/"
     print(f"Clip bench on {url}  (Ctrl+C to stop)")
     print(f"Log file: {LOG_FILE}")
     if not a.no_open:

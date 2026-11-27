@@ -84,7 +84,6 @@
       <input class="pname" id="pname" aria-label="Open projects" aria-haspopup="dialog" autocomplete="off" value="untitled" spellcheck="false" readonly>
       <button class="pchev" id="pchev" aria-label="Show projects" title="Projects" tabindex="-1"><svg class="i"><use href="#chevdown"/></svg></button>
     </div>
-      <span class="saved" id="cutStatus" hidden role="status"></span>
     </div>
     <div class="tabs">
       <button class="tab" id="tabMedia" aria-selected="true">Sources</button>
@@ -290,7 +289,7 @@
     <button class="ti" id="splitBtn" aria-label="Split at the playhead" title="Split at the playhead (S)"><svg class="i"><use href="#c-split"/></svg></button>
     <button class="ti" id="delBtn" aria-label="Delete the clip under the playhead" title="Delete the clip under the playhead (Delete)"><svg class="i"><use href="#trash"/></svg></button>
     <button class="ti" id="muteBtn" aria-label="Mute the clip" title="Mute the clip (M)"><svg class="i"><use href="#c-vol"/></svg></button>
-    <button class="ti" id="suggestBtn" aria-label="Suggest clips" title="Suggest clips: find the moments in this video worth cutting"><svg class="i"><use href="#r-fx"/></svg><span>Find clips</span></button>
+    <button class="ti" id="suggestBtn" type="button" title="Find clips · Shift-click or Shift+Enter to search with a prompt" aria-controls="suggestPrompt" aria-haspopup="dialog" aria-expanded="false"><svg class="i"><use href="#r-fx"/></svg><span>Find clips</span></button>
     <span class="div"></span>
     <span class="histslot" id="histClip"><button class="ti hist" id="undoBtn" aria-label="Undo" title="Undo (Cmd Z)" disabled><svg class="i"><use href="#undo"/></svg></button><button class="ti hist" id="redoBtn" aria-label="Redo" title="Redo (Cmd Shift Z)" disabled><svg class="i"><use href="#redo"/></svg></button></span>
   </div>
@@ -393,6 +392,18 @@
 <dialog id="pConfirm" class="compact-dialog" role="alertdialog" aria-labelledby="pConfirmTitle" aria-describedby="pConfirmText">
   <div class="pcbox"><h4 id="pConfirmTitle"></h4><p id="pConfirmText"></p><div class="prow"><button id="pConfirmNo" autofocus>Keep project</button><button class="danger" id="pConfirmGo">Delete project</button></div></div>
 </dialog>
+<div id="suggestPrompt" class="suggest-prompt" popover role="dialog" aria-labelledby="suggestPromptTitle">
+  <form id="suggestPromptForm">
+    <div class="suggest-prompt-head">
+      <label id="suggestPromptTitle" for="suggestPromptText"><svg class="i" aria-hidden="true"><use href="#search"/></svg>Search dialogue</label>
+      <button type="button" id="suggestPromptCancel" aria-label="Close prompt" title="Close prompt (Esc)"><svg class="i" aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div class="suggest-prompt-row">
+      <textarea id="suggestPromptText" rows="2" required maxlength="400" placeholder="What should we look for?"></textarea>
+      <button type="submit" id="suggestPromptSubmit" disabled>Find</button>
+    </div>
+  </form>
+</div>
 <dialog id="shortsDlg" class="shdlg" aria-labelledby="shTitle">
   <div class="sdhead"><h3 id="shTitle">Your Shorts</h3><span class="count num" id="shCount"></span><button class="ico" id="shClose" aria-label="Close"><svg class="i"><use href="#close"/></svg></button></div>
   <div class="sdlist" id="shList"></div>

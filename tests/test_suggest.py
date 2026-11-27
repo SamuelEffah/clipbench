@@ -147,6 +147,7 @@ class Model(unittest.TestCase):
 
     def test_model_pick_prefers_a_known_family_and_skips_embedders(self):
         self.assertEqual(suggest.pick_model(["nomic-embed-text", "qwen3:8b"]), "qwen3:8b")
+        self.assertEqual(suggest.pick_model(["qwen3-vl:2b-instruct", "qwen2.5:3b"]), "qwen2.5:3b")
         self.assertEqual(suggest.pick_model([]), None)
 
     def test_a_label_the_model_was_not_offered_is_dropped(self):

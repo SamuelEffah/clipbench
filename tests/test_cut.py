@@ -51,6 +51,22 @@ class CutTests(unittest.TestCase):
         again = clipper.start_cut(str(self.src), 1.0, 2.0)
         self.assertEqual((again["id"], again["state"]), (first["id"], "ready"))
 
+    def test_listing_saved_cuts_reuses_cached_file_after_source_removal(self):
+        source = str(self.src)
+        job = clipper.start_cut(source, 1.0, 2.0)
+        self.assertEqual(self.wait(job["id"])["state"], "ready")
+        self.src.unlink()
+        saved = {"src": source, "in": 1.0, "out": 2.0}
+        uncached = {**saved, "out": 3.0}
+        with mock.patch.object(clipper, "start_cut") as start:
+            self.assertEqual(clipper.favorites_with_cuts([saved, uncached, {}]), [
+                {**saved, "cut_id": job["id"]},
+                {**uncached, "cut_id": None},
+                {"cut_id": None},
+            ])
+            start.assert_not_called()
+        self.assertNotIn("cut_id", saved)
+
     def test_a_different_range_is_a_different_file(self):
         self.assertNotEqual(clipper.cut_id(str(self.src), 1.0, 2.0), clipper.cut_id(str(self.src), 1.0, 2.5))
 

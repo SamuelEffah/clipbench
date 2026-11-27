@@ -555,6 +555,7 @@ async function removeVideo(v) {
     await api(`/api/remove-video/${v.id}`, "POST", {});
     if (state.current && state.current.id === v.id) dropVideo();
     await refreshLibrary();
+    await loadFavorites();
     toast(v.remove === "unlist" ? "Removed from the list" : "Moved to the Trash");
   } catch (err) {
     toast(`Couldn't remove it: ${err.message}`);
@@ -3274,14 +3275,15 @@ watchPlayers(videos);
 // The open project's sources and Saved clips, fetched again whenever the project changes.
 async function loadAssets() {
   await refreshLibrary();
-  state.favorites = await api(`/api/favorites${projectQuery()}`).catch(() => []);
-  let renderPending = false;
-  const cutReady = id => {
-    if (!id || renderPending) return;
-    renderPending = true;
-    requestAnimationFrame(() => { renderPending = false; renderFavs(); });
-  };
-  for (const f of state.favorites) if (!cutIds.has(cutKey(f))) requestCut(f).then(cutReady);
+  await loadFavorites();
+}
+
+async function loadFavorites() {
+  const favorites = await api(`/api/favorites${projectQuery()}&include_cuts=1`).catch(() => []);
+  state.favorites = favorites.map(({cut_id, ...clip}) => {
+    if (cut_id) cutIds.set(cutKey(clip), cut_id);
+    return clip;
+  });
   renderFavs();
 }
 
@@ -3290,20 +3292,6 @@ async function refreshLibrary() {
   if (state.current) state.current = state.library.find(v => v.id === state.current.id) || null;
   render();
   if (typeof refreshUnheard === "function") refreshUnheard();
-}
-
-// The server cuts every existing clip in the background; show how far along it is.
-async function watchCuts() {
-  const el = $("cutStatus");
-  for (let n = 0; n < 600; n++) {
-    let p;
-    try { p = await api("/api/cuts/progress"); } catch { return; }
-    const busy = p.total > 0 && p.done < p.total;
-    el.hidden = !busy;
-    if (busy) el.textContent = `Preparing clips, ${p.done} of ${p.total}`;
-    else if (p.total || n > 4) return;
-    await new Promise(r => setTimeout(r, 1500));
-  }
 }
 
 // Browser-local view state is separate from saved project content and undo history.
@@ -3403,7 +3391,6 @@ async function init() {
   }
   if (new URLSearchParams(location.search).get("new") === "1") { openProjectModal(); startNaming(null); }
   requestAnimationFrame(tick);
-  watchCuts();
   const watch = new URLSearchParams(location.search).get("watch");
   if (watch && /^https:\/\//.test(watch)) { history.replaceState(null, "", location.pathname); loadStreamer(watch); }
 }
