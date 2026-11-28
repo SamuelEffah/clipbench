@@ -46,8 +46,6 @@ function bankBar() {
   return bar;
 }
 
-// ----- Keyboard assembly -----
-
 // Where each clip starts on its lane, in seconds, indexed like the timeline list.
 function clipStarts(list) {
   const at = {}, prev = {};
@@ -88,8 +86,6 @@ function selectLane(dir) {
   });
   if (best >= 0) pickClip(best);
 }
-
-// ----- Slip and roll -----
 
 const prevInLane = gi => {
   const clips = state.project.clips;

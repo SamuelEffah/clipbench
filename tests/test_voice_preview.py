@@ -133,7 +133,7 @@ const setTimeout = (fn) => { fn(); return 0; };
 
     def test_the_preview_hears_the_isolated_voice_in_step_with_the_picture(self):
         audio = (UI / "audio.js").read_text()
-        code = "const voicePlayers" + audio.split("const voicePlayers", 1)[1].split("// ----- Dropping a sound", 1)[0]
+        code = "const voicePlayers" + audio.split("const voicePlayers", 1)[1].split("function soundStartAt(", 1)[0]
         self.run_node(r'''
 const assert = require('node:assert/strict');
 const previewMuted = false;

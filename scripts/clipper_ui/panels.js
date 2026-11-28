@@ -101,8 +101,6 @@ function brollRow(v, used) {
   return row;
 }
 
-// ----- Transitions -----
-
 const TRANSITION_TILES = [["none", "Cut"], ...TRANSITIONS];
 const TA = "#4c5f9a", TB = "#b0577c", TAB = `linear-gradient(90deg,${TA} 50%,${TB} 50%)`;
 const TILE_LOOK = {
@@ -150,8 +148,6 @@ function paintTransitions() {
   $("trLen").replaceChildren(...(c && transitionOf(c) !== "none"
     ? [zoomSlider(i, "Duration", "tlen", 0.1, 1.5, 0.05, tlenOf(c), v => `${v.toFixed(2).replace(/0$/, "")}s`)] : []));
 }
-
-// ----- Music -----
 
 const isSong = f => f.kind === "song";
 const songItem = f => audioOf().find(a => a.file === f.id);

@@ -8,7 +8,7 @@ from pathlib import Path
 class TransitionPanelLookupPerformance(unittest.TestCase):
     def test_panel_finds_lane_position_without_scanning_later_clips(self):
         text = (Path(__file__).resolve().parents[1] / 'scripts/clipper_ui/panels.js').read_text()
-        paint = 'function paintTransitions() {' + text.split('function paintTransitions() {', 1)[1].split('// ----- Music', 1)[0]
+        paint = 'function paintTransitions() {' + text.split('function paintTransitions() {', 1)[1].split('const isSong =', 1)[0]
         script = r'''
 const assert=require('node:assert/strict');let reads=0,message='';
 const state={sel:0,project:{clips:[]}},laneOf=c=>{reads++;return c?.lane||'top';};

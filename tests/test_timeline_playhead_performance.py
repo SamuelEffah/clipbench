@@ -11,7 +11,7 @@ class TimelinePlayheadPerformance(unittest.TestCase):
         app = (ui / 'app.js').read_text()
         helper = 'function setPlaybackValue(' + app.split('function setPlaybackValue(', 1)[1].split('\nfunction placePlayhead', 1)[0]
         audio = (ui / 'audio.js').read_text()
-        paint = 'function paintPlayhead() {' + audio.split('function paintPlayhead() {', 1)[1].split('// ----- Details', 1)[0]
+        paint = 'function paintPlayhead() {' + audio.split('function paintPlayhead() {', 1)[1].split('function audioSlider(', 1)[0]
         script = r'''
 const assert = require('node:assert/strict');
 let writes=0,leftReads=0,topReads=0,head=null,followed;

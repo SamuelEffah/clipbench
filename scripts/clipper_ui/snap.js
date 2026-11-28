@@ -71,8 +71,6 @@ function snapScrubTime(t, e) {
   return hit.at;
 }
 
-// ----- Markers -----
-
 function setMarkers(list) {
   state.project = {...state.project, markers: [...new Set(list.map(t => Number(Math.max(0, t).toFixed(2))))].sort((a, b) => a - b)};
   changed();
@@ -125,8 +123,6 @@ function dragMarker(e, flag, n, span) {
   flag.addEventListener("pointerup", up);
   flag.addEventListener("pointercancel", up);
 }
-
-// ----- Moving around -----
 
 const shortEnd = () => Math.max(0, laneTotal("top", state.project.clips) - 0.05);
 

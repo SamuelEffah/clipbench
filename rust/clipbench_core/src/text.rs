@@ -230,8 +230,6 @@ pub fn wording_stats(text: &str) -> WordingStats {
     st
 }
 
-// ---------- Text made of subtitle lines joined by single spaces, read without building it ----------
-
 /// Scanner state for the sentence split in suggest.wording, as it stands where a line begins.
 /// 0 = start of text, 1 = inside a whitespace run that follows a sentence end, 2.. = in a piece holding (n-2) words (7 = 7+).
 pub const ENTRIES: usize = 10;

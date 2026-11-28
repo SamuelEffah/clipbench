@@ -8,7 +8,7 @@ from pathlib import Path
 class MarqueeGeometryPerformance(unittest.TestCase):
     def test_drag_reuses_clip_bounds_until_scroll_layout_or_content_changes(self):
         source = (Path(__file__).resolve().parents[1] / 'scripts/clipper_ui/selection.js').read_text()
-        source = source[source.index('// ----- Marquee'):source.index('// ----- Razor')]
+        source = source[source.index('stlBody.addEventListener("pointerdown"'):source.index('function setRazor(')]
         script = r'''
 const assert=require('node:assert/strict');
 let reads=0,left=0,width=1000,stlPps=40,picked=[],renders=0,animating=false;

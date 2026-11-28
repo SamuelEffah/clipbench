@@ -22,8 +22,6 @@ async function refreshAudio() {
   renderAudioLib();
 }
 
-// ----- Library -----
-
 const libPlayer = new Audio();
 let libPlaying = "";
 libPlayer.addEventListener("ended", () => { libPlaying = ""; renderAudioLib(); });
@@ -143,8 +141,6 @@ async function addAudioFiles(files) {
   }
 }
 
-// ----- Timeline items -----
-
 function setAudio(id, patch, key) {
   state.project = {...state.project, audio: audioOf().map(a => (a.id === id ? {...a, ...patch} : a))};
   changed(true, key);
@@ -203,8 +199,6 @@ function audioRows(items) {
 }
 
 const ROW_H = 30;
-
-// ----- Waveforms -----
 
 const audioPeaks = new Map();
 async function peaksFor(id) {
@@ -402,8 +396,6 @@ function audioLane(pps, span, topLen) {
 }
 
 // A line across the timeline that follows the preview, so a sound can be lined up with what you see.
-// ----- Scrubbing the Short -----
-
 let scrub = null;
 
 // The source time that is `pos` seconds into a clip as the Short plays it, allowing for speed changes.
@@ -546,8 +538,6 @@ function paintPlayhead() {
   followPlayhead(x);
 }
 
-// ----- Details for a selected sound -----
-
 function audioSlider(a, label, key, min, max, step, value, show) {
   const row = document.createElement("label");
   row.className = "zoomrow";
@@ -598,8 +588,6 @@ function audioDetails(a) {
                       audioSlider(a, "Fade out", "fadeOut", 0, Math.min(5, a.dur / 2), 0.1, Math.min(a.fadeOut || 0, a.dur / 2), off)]),
     section("Timing", [audioSlider(a, "Starts at", "start", 0, Math.max(60, a.start + 10), 0.05, a.start, secs)])];
 }
-
-// ----- Preview mix -----
 
 const soundPlayers = new Map();
 let soundIdList, soundIdCount = -1, soundIds;
@@ -663,8 +651,6 @@ function syncSounds() {
   }
 }
 
-// ----- Voice only in the preview -----
-
 // A voice-only clip is heard from its isolated wav, in step with its picture, while the picture's own sound is muted.
 // Called every frame, so it owns the mute of whichever players are on screen: a clip with no voice, or whose voice is
 // still being isolated, is heard as it is. A player that is no longer on screen pauses.
@@ -707,8 +693,6 @@ function syncVoices() {
   }
   voicePlayers.forEach((player, key) => { if (!used.has(key) && !player.paused) player.pause(); });
 }
-
-// ----- Dropping a sound onto the timeline -----
 
 // Anywhere on the timeline takes the drop: the sound lands at that point in time, and a ghost shows where.
 function soundStartAt(e) {
@@ -756,8 +740,6 @@ $("stlBody").addEventListener("drop", e => {
   endSoundDrag();
   if (file) addAudio(file, start);
 });
-
-// ----- Wiring -----
 
 $("tabAudio").onclick = () => setSideTab("audio");
 refreshAudio();

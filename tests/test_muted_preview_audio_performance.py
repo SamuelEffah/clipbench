@@ -8,7 +8,7 @@ from pathlib import Path
 class MutedPreviewAudioPerformance(unittest.TestCase):
     def test_silent_sounds_do_not_load_or_decode_and_unmuting_resynchronizes(self):
         source = (Path(__file__).resolve().parents[1] / 'scripts/clipper_ui/audio.js').read_text()
-        source = 'const soundPlayers' + source.split('const soundPlayers', 1)[1].split('// ----- Dropping', 1)[0]
+        source = 'const soundPlayers' + source.split('const soundPlayers', 1)[1].split('function soundStartAt(', 1)[0]
         script = r'''
 const assert=require('node:assert/strict');
 let created=0,plays=0,pauses=0,previewMuted=false;

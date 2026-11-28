@@ -437,8 +437,6 @@ impl Video {
         self
     }
 
-    // ---------- clip_profile.py ----------
-
     fn steady_sound(&self) -> bool {
         let p = &self.peaks.v;
         let n = p.len();
@@ -512,8 +510,6 @@ impl Video {
         }
     }
 
-    // ---------- track helpers ----------
-
     fn span(&self, track: &Track, per_sec: f64, start: f64, end: f64) -> (usize, usize) {
         slice_bounds(
             (start * per_sec) as i64,
@@ -563,8 +559,6 @@ impl Video {
             _ => sound,
         }
     }
-
-    // ---------- suggest.candidates ----------
 
     fn snap_scene(&self, time: f64, before: f64, after: f64) -> f64 {
         let times = &self.scene_index;
@@ -683,8 +677,6 @@ impl Video {
         }
         found
     }
-
-    // ---------- clip_hook.py ----------
 
     fn tighten(&self, item: Item, cues: &[Cue]) -> Item {
         let lo = (item.inn * self.per_sec) as i64;
@@ -855,8 +847,6 @@ impl Video {
         )
     }
 
-    // ---------- suggest.wording / heuristic / score_item ----------
-
     fn wording(&self, lines: &Lines) -> f64 {
         let st = text::joined_wording(lines.iter().map(|k| &self.cues[k as usize].wording));
         if st.words == 0 {
@@ -924,8 +914,6 @@ impl Video {
             .to_string();
         }
     }
-
-    // ---------- clip_beat.onsets / clip_moments.windows ----------
 
     fn onsets(&self) -> Vec<f64> {
         let p = &self.peaks.v;
@@ -1095,8 +1083,6 @@ impl Video {
         }
         kept.into_iter().map(|(k, _)| k).collect()
     }
-
-    // ---------- suggest.suggest ----------
 
     /// Every candidate scored, with the length penalty applied: `items` in suggest.suggest just before the model.
     pub fn items(&self, kind: &str, steady: bool) -> Vec<Item> {

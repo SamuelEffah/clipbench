@@ -51,8 +51,7 @@ function selectAllClips() {
   render();
 }
 
-// ----- Bulk edits: each is one new clips list and one undo step -----
-
+// Each bulk edit replaces the clips list and records one undo step.
 function editChosen(patch, key) {
   const ids = new Set(chosen());
   state.project = {...state.project, clips: state.project.clips.map((c, i) => (ids.has(i) ? {...c, ...(typeof patch === "function" ? patch(c) : patch)} : c))};
@@ -112,8 +111,6 @@ function pasteClips() {
   restartPreviewAt(state.sel);
 }
 
-// ----- Matching the style of one clip on the others -----
-
 const CAPTION_STYLE = ["capLook", "capHi", "capScale", "capRot", "capX", "capY"];
 const PICTURE_SOUND = ["fit", "pan", "zoom", "zx", "zy", "volume"];
 
@@ -136,8 +133,6 @@ function applyRows(i) {
   return [...(top ? [mk("Use this caption style on the whole lane", () => matchStyle(i, CAPTION_STYLE, laneMates(i), "Caption style"))] : []),
     mk("Use this framing and sound on the whole lane", () => matchStyle(i, PICTURE_SOUND, laneMates(i), "Framing and sound"))];
 }
-
-// ----- The panel for a group -----
 
 function bulkSlider(label, key, min, max, step, show) {
   const clips = state.project.clips, ids = chosen(), vals = ids.map(i => (key === "volume" ? volumeOf(clips[i]) : clips[i][key] || 0));
@@ -184,8 +179,7 @@ function bulkDetails() {
 }
 const outLenOf = ids => ids.reduce((s, i) => s + outLen(state.project.clips[i]), 0);
 
-// ----- Marquee: drag on empty track space to pick the clips inside the box -----
-
+// Dragging on an empty track selects the clips inside the box.
 stlBody.addEventListener("pointerdown", e => {
   if (e.button || !inShort() || !e.target.matches(".stl-track, .stl-lane, .stl-body")) return;
   if (e.target.closest(".sruler, .stl-playhead")) return;
@@ -231,8 +225,6 @@ stlBody.addEventListener("pointerdown", e => {
   window.addEventListener("pointerup", up);
 });
 
-// ----- Razor -----
-
 function setRazor(on) {
   razor = on;
   document.body.classList.toggle("razor", on);
@@ -245,8 +237,6 @@ const laneTimeAt = (block, e) => (e.clientX - block.parentElement.getBoundingCli
 function razorCut(gi, block, e) {
   splitClipAt(gi, laneTimeAt(block, e));
 }
-
-// ----- Right-click menu -----
 
 let ctx = null;
 function closeCtx() {
@@ -299,8 +289,6 @@ stlBody.addEventListener("contextmenu", e => {
 });
 document.addEventListener("click", closeCtx);
 window.addEventListener("blur", closeCtx);
-
-// ----- Keys -----
 
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { closeCtx(); if (razor) setRazor(false); else if (picked.size) { picked.clear(); render(); } return; }

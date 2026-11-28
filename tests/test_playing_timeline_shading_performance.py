@@ -11,7 +11,7 @@ class PlayingTimelineShadingPerformance(unittest.TestCase):
         app = (ui / 'app.js').read_text()
         setter = 'function setPlaybackValue(' + app.split('function setPlaybackValue(', 1)[1].split('\nfunction placePlayhead(', 1)[0]
         audio = (ui / 'audio.js').read_text()
-        paint = 'function paintPlayhead(' + audio.split('function paintPlayhead(', 1)[1].split('// ----- Details', 1)[0]
+        paint = 'function paintPlayhead(' + audio.split('function paintPlayhead(', 1)[1].split('function audioSlider(', 1)[0]
         script = r'''
 const assert=require('node:assert/strict');
 let reads=0,queries=0,cssReads=0,formats=0,head=null;

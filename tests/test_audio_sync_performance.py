@@ -11,7 +11,7 @@ class AudioSyncPerformance(unittest.TestCase):
         app = (ui / 'app.js').read_text()
         helper = 'function setPlaybackValue(' + app.split('function setPlaybackValue(', 1)[1].split('\nfunction placePlayhead', 1)[0]
         audio = (ui / 'audio.js').read_text()
-        mix = 'const soundPlayers' + audio.split('const soundPlayers', 1)[1].split('// ----- Dropping', 1)[0]
+        mix = 'const soundPlayers' + audio.split('const soundPlayers', 1)[1].split('function soundStartAt(', 1)[0]
         script = r'''
 const assert=require('node:assert/strict');
 let writes=0,pauses=0,plays=0,clock=1000,previewMuted=false;

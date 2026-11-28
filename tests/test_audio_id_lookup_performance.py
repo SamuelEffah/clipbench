@@ -8,7 +8,7 @@ from pathlib import Path
 class AudioIdLookupPerformance(unittest.TestCase):
     def test_stable_frames_reuse_ids_and_changed_lists_remove_players(self):
         audio = (Path(__file__).resolve().parents[1] / 'scripts/clipper_ui/audio.js').read_text()
-        mix = 'const soundPlayers' + audio.split('const soundPlayers', 1)[1].split('// ----- Dropping', 1)[0]
+        mix = 'const soundPlayers' + audio.split('const soundPlayers', 1)[1].split('function soundStartAt(', 1)[0]
         script = r'''
 const assert=require('node:assert/strict');
 const performance={now:()=>1000},video={paused:true},preview={on:false,elapsed:0},previewMuted=false;
